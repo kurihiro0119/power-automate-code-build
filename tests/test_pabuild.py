@@ -66,8 +66,13 @@ class RepoSolutions(unittest.TestCase):
             sol = ET.fromstring(files["solution.xml"])
             cust = ET.fromstring(files["customizations.xml"])
             ET.fromstring(files["[Content_Types].xml"])
-            root_ids = {r.get("id") for r in sol.iter("RootComponent") if r.get("type") == "29"}
-            root_refs = {r.get("schemaName") for r in sol.iter("RootComponent") if r.get("type") == "connectionreference"}
+            roots = list(sol.iter("RootComponent"))
+            for r in roots:
+                # type が数値でないとインポートが 0x80044150 で失敗する
+                self.assertTrue(r.get("type", "").isdigit(), r.attrib)
+            root_ids = {r.get("id") for r in roots if r.get("type") == "29"}
+            declared = {c.get("connectionreferencelogicalname") for c in cust.iter("connectionreference")}
+            used = set()
             wf_ids = set()
             for wf in cust.iter("Workflow"):
                 wf_ids.add(wf.get("WorkflowId"))
@@ -75,11 +80,10 @@ class RepoSolutions(unittest.TestCase):
                 self.assertIn(member, files)
                 doc = json.loads(files[member])
                 for ref in doc["properties"]["connectionReferences"].values():
-                    self.assertIn(ref["connection"]["connectionReferenceLogicalName"], root_refs)
+                    used.add(ref["connection"]["connectionReferenceLogicalName"])
                 self.assertIn("$authentication", doc["properties"]["definition"]["parameters"])
             self.assertEqual(root_ids, wf_ids)
-            declared = {c.get("connectionreferencelogicalname") for c in cust.iter("connectionreference")}
-            self.assertEqual(declared, root_refs)
+            self.assertEqual(declared, used)
 
 
 class Templates(TempRepo):
