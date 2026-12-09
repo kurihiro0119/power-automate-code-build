@@ -140,11 +140,12 @@ def solution_xml(prep: Prepared) -> str:
         if s.description
         else "<Descriptions />"
     )
+    # ルート コンポーネントはフロー (type="29") だけにする。
+    # 接続参照を type="connectionreference" で書くと、type が数値でないため
+    # インポートが 0x80044150 (Input string was not in a correct format) で失敗する。
+    # 接続参照は customizations.xml の <connectionreferences> から取り込まれる
+    # (Power Automate の画面からエクスポートした solution.xml も同じ形)。
     roots = [f'      <RootComponent type="29" id="{{{pf.guid}}}" behavior="0" />' for pf in prep.flows]
-    roots += [
-        f'      <RootComponent type="connectionreference" schemaName={quoteattr(c.logical_name)} behavior="0" />'
-        for c in prep.connrefs.values()
-    ]
     return f"""<?xml version="1.0" encoding="utf-8"?>
 <ImportExportXml version="9.2.24.4" SolutionPackageVersion="9.2" languagecode="1033" generatedBy="CrmLive" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <SolutionManifest>
